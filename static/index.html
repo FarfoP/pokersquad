@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>PokerSquad Online — Онлайн-анализатор покерного стола</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="four-color">
+  <!-- Toast notification container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- LOBBY VIEW -->
+  <div id="lobby-view" class="lobby-shell">
+    <header class="lobby-header">
+      <div class="brand-badge">
+        <span class="brand-suit">♠</span>
+        <span class="brand-suit red">♥</span>
+        <span class="brand-suit blue">♦</span>
+        <span class="brand-suit green">♣</span>
+      </div>
+      <h1>PokerSquad Online</h1>
+      <p class="lobby-subtitle">
+        Онлайн-помощник для игры с друзьями за одним столом: точный расчёт шансов на победу,
+        учёт сброшенных карт, подсказка кому играть и полный разбор стратегии.
+      </p>
+    </header>
+
+    <section class="lobby-card">
+      <div class="segmented-tabs" role="tablist">
+        <button id="tab-btn-create" class="seg-btn active" type="button" data-lobby-tab="create">Создать стол</button>
+        <button id="tab-btn-join" class="seg-btn" type="button" data-lobby-tab="join">Подключиться к столу</button>
+      </div>
+
+      <!-- Create Room Form -->
+      <form id="create-room-form" class="lobby-form">
+        <div class="form-row">
+          <label for="create-nickname">Ваш никнейм за столом</label>
+          <input id="create-nickname" type="text" maxlength="24" placeholder="Например: Алекс" required />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="create-room-name">Название стола</label>
+            <input id="create-room-name" type="text" maxlength="40" value="Вечерний покер" placeholder="Вечерний покер" />
+          </div>
+          <div class="form-row">
+            <label for="create-opponents">Противников против нас</label>
+            <div class="stepper">
+              <button type="button" class="step-btn" id="create-opp-minus">−</button>
+              <input id="create-opponents" type="number" min="0" max="8" value="3" readonly />
+              <button type="button" class="step-btn" id="create-opp-plus">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Режим анализа в комнате</label>
+          <div class="mode-cards">
+            <label class="mode-option">
+              <input type="radio" name="room-mode" value="team" checked />
+              <div class="mode-box">
+                <div class="mode-title">Командный режим</div>
+                <div class="mode-desc">Друзья видят карты друг друга, общий шанс и подсказку «кому играть»</div>
+              </div>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="room-mode" value="private" />
+              <div class="mode-box">
+                <div class="mode-title">Приватный режим</div>
+                <div class="mode-desc">Карты игроков скрыты до вскрытия; каждый видит свой шанс против стола</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="lobby-actions">
+          <button type="submit" class="btn btn-primary btn-lg">Создать онлайн-стол</button>
+          <button type="button" id="demo-room-btn" class="btn btn-soft btn-lg">Открыть демо-раздачу</button>
+        </div>
+      </form>
+
+      <!-- Join Room Form -->
+      <form id="join-room-form" class="lobby-form hidden">
+        <div class="form-row">
+          <label for="join-room-code">Код комнаты</label>
+          <input id="join-room-code" type="text" maxlength="12" placeholder="Например: A7K9M2" class="code-input" required />
+        </div>
+        <div class="form-row">
+          <label for="join-nickname">Ваш никнейм</label>
+          <input id="join-nickname" type="text" maxlength="24" placeholder="Как вас подписать?" required />
+        </div>
+        <div class="lobby-actions">
+          <button type="submit" class="btn btn-primary btn-lg">Подключиться к столу</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="lobby-features">
+      <div class="feat-pill">⚡ Мгновенный пересчёт шансов</div>
+      <div class="feat-pill">👥 Подключение друзей по ссылке с телефона</div>
+      <div class="feat-pill">🃏 Учёт сброшенных карт (Фолд)</div>
+      <div class="feat-pill">📊 Полный разбор всей игры и аутов</div>
+    </section>
+  </div>
+
+  <!-- ROOM WORKSPACE VIEW -->
+  <div id="room-view" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="leave-room-btn" class="btn btn-ghost btn-sm" title="Выйти в лобби">← Лобби</button>
+        <div class="room-title-block">
+          <div class="room-title-line">
+            <span id="hdr-room-name" class="room-name">Покерный стол</span>
+            <button id="hdr-code-pill" class="code-pill" title="Нажмите, чтобы скопировать и пригласить друзей">
+              Код: <strong id="hdr-room-code">------</strong>
+            </button>
+          </div>
+          <div class="room-meta-line">
+            <span id="conn-badge" class="conn-badge online">● Онлайн</span>
+            <span id="hdr-online-count" class="meta-chip">1 в комнате</span>
+            <span id="hdr-hand-num" class="meta-chip">Раздача #1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="toggle-deck-color-btn" class="btn btn-outline btn-sm" title="Переключить 4-цветную / 2-цветную колоду">
+          🎨 4 цвета
+        </button>
+        <button id="toggle-mode-btn" class="btn btn-outline btn-sm" title="Переключить режим комнаты">
+          Режим: Командный
+        </button>
+        <button id="toggle-reveal-btn" class="btn btn-amber btn-sm hidden">
+          👁 Показать карты
+        </button>
+        <button id="share-modal-btn" class="btn btn-soft btn-sm">
+          🔗 Пригласить
+        </button>
+        <button id="new-hand-btn" class="btn btn-primary btn-sm">
+          ↻ Новая раздача
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Tabs -->
+    <nav class="main-nav">
+      <button class="nav-tab active" data-main-tab="table">
+        <span>🃏 Стол и Шансы</span>
+      </button>
+      <button class="nav-tab" data-main-tab="analysis">
+        <span>🧠 Анализ игры и Советы</span>
+      </button>
+      <button class="nav-tab" data-main-tab="reference">
+        <span>📐 Матрица рук и Справочник</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: TABLE & ODDS -->
+    <main class="workspace-main">
+    <section id="tab-table" class="tab-panel active">
+      <!-- Spotlight Banner: Who Should Play -->
+      <section id="advisor-banner" class="advisor-banner">
+        <div class="advisor-main">
+          <div class="advisor-kicker">Подсказка стола • <span id="street-badge-top">Префлоп</span></div>
+          <h2 id="advisor-headline">Введите карты игроков, чтобы рассчитать шансы</h2>
+          <p id="advisor-subline" class="advisor-subline">
+            Нажмите на слоты карт ниже или выберите количество противников за столом.
+          </p>
+        </div>
+        <div class="advisor-metrics" id="advisor-metrics">
+          <div class="metric-tile emerald">
+            <span class="metric-label">Шанс нашей компании</span>
+            <strong class="metric-value" id="team-win-val">—</strong>
+          </div>
+          <div class="metric-tile slate">
+            <span class="metric-label">Противники за столом</span>
+            <strong class="metric-value" id="opp-win-val">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ranked Quick Summary Chips -->
+      <section id="who-plays-strip" class="who-plays-strip hidden"></section>
+
+      <!-- Felt Poker Table Card -->
+      <section class="felt-table-card">
+        <div class="felt-header">
+          <div class="felt-title-group">
+            <span class="felt-label">Общие карты на столе (Борд)</span>
+            <span id="board-texture-pill" class="texture-pill neutral">Префлоп</span>
+          </div>
+          <div class="felt-actions">
+            <button id="toggle-dead-btn" class="btn btn-ghost btn-xs">+ Вышедшие карты (<span id="dead-count">0</span>)</button>
+            <button id="clear-board-btn" class="btn btn-ghost btn-xs">Очистить стол</button>
+          </div>
+        </div>
+
+        <!-- 5 Board Card Slots -->
+        <div class="board-slots-row">
+          <div class="board-group">
+            <div class="board-group-label">Флоп</div>
+            <div class="slots-cluster">
+              <button class="card-slot board-slot" data-target="board" data-slot="0" title="Карта флопа 1"></button>
+              <button class="card-slot board-slot" data-target="board" data-slot="1" title="Карта флопа 2"></button>
+              <button class="card-slot board-slot" data-target="board" data-slot="2" title="Карта флопа 3"></button>
+            </div>
+          </div>
+          <div class="board-group">
+            <div class="board-group-label">Тёрн</div>
+            <div class="slots-cluster">
+              <button class="card-slot board-slot" data-target="board" data-slot="3" title="Карта тёрна"></button>
+            </div>
+          </div>
+          <div class="board-group">
+            <div class="board-group-label">Ривер</div>
+            <div class="slots-cluster">
+              <button class="card-slot board-slot" data-target="board" data-slot="4" title="Карта ривера"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Dead Cards Row -->
+        <div id="dead-cards-row" class="dead-cards-row hidden">
+          <div class="dead-info">
+            <span>Известные сброшенные/сожжённые карты:</span>
+            <div id="dead-chips" class="dead-chips"></div>
+          </div>
+          <div class="dead-btns">
+            <button id="pick-dead-btn" class="btn btn-outline btn-xs">+ Добавить карту</button>
+            <button id="clear-dead-btn" class="btn btn-ghost btn-xs">Очистить</button>
+          </div>
+        </div>
+
+        <!-- Pot & Bet Bar + Opponents Control -->
+        <div class="table-controls-grid">
+          <div class="control-box">
+            <div class="control-box-head">
+              <span>Противники против нас</span>
+              <span id="opp-active-summary" class="mini-badge">В игре: 3 из 3</span>
+            </div>
+            <div class="opp-bar">
+              <div class="stepper compact">
+                <button type="button" class="step-btn" id="opp-minus-btn">−</button>
+                <span id="opp-total-display" class="step-val">3</span>
+                <button type="button" class="step-btn" id="opp-plus-btn">+</button>
+              </div>
+              <div id="opponent-chips" class="opponent-chips"></div>
+              <button type="button" id="reset-opp-folds-btn" class="btn btn-ghost btn-xs hidden">Вернуть всех</button>
+            </div>
+          </div>
+
+          <div class="control-box">
+            <div class="control-box-head">
+              <span>Банк и ставка (для расчёта EV и шансов банка)</span>
+              <span id="pot-odds-summary" class="mini-badge">Опционально</span>
+            </div>
+            <div class="pot-inputs-row">
+              <div class="input-with-label">
+                <span>Банк</span>
+                <input id="pot-input" type="number" min="0" step="any" placeholder="0" />
+              </div>
+              <div class="input-with-label">
+                <span>Колл</span>
+                <input id="call-input" type="number" min="0" step="any" placeholder="0" />
+              </div>
+              <button type="button" id="pot-apply-btn" class="btn btn-outline btn-sm">Применить</button>
+              <button type="button" id="pot-clear-btn" class="btn btn-ghost btn-xs">Сброс</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Players Grid -->
+      <section class="players-section">
+        <div class="section-head">
+          <div>
+            <h3>Игроки за столом</h3>
+            <p class="section-sub">Нажмите на карты, чтобы ввести свою руку, или нажмите «Пас», если игрок сбросил.</p>
+          </div>
+          <div class="section-head-actions">
+            <button id="rotate-dealer-btn" class="btn btn-outline btn-sm">Сдвинуть баттон (D)</button>
+            <button id="add-manual-player-btn" class="btn btn-soft btn-sm">+ Добавить друга вручную</button>
+          </div>
+        </div>
+
+        <div id="players-grid" class="players-grid"></div>
+      </section>
+    </section>
+
+    <!-- TAB 2: DEEP ANALYSIS & SESSION STATS -->
+    <section id="tab-analysis" class="tab-panel">
+      <div class="analysis-layout">
+        <!-- Current Hand Deep Analysis -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>🔍 Полный разбор текущей раздачи</h3>
+            <span id="analysis-method-badge" class="mini-badge">Точность: —</span>
+          </div>
+          <div id="current-analysis-body" class="analysis-body"></div>
+        </section>
+
+        <!-- Board Threats & Texture -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>⚠️ Текстура стола и угрозы от оппонентов</h3>
+          </div>
+          <div id="board-threats-body" class="analysis-body"></div>
+        </section>
+
+        <!-- Outs Breakdown -->
+        <section class="panel-card full-span">
+          <div class="panel-head">
+            <h3>🎯 Точные ауты и вероятности усиления (с учётом карт друзей)</h3>
+          </div>
+          <div id="outs-breakdown-body" class="analysis-body"></div>
+        </section>
+
+        <!-- Session Game Analysis -->
+        <section class="panel-card full-span">
+          <div class="panel-head">
+            <div>
+              <h3>📈 Анализ всей игровой сессии и рекомендации</h3>
+              <p id="session-verdict-text" class="section-sub"></p>
+            </div>
+            <button id="reset-session-btn" class="btn btn-ghost btn-sm">Очистить историю</button>
+          </div>
+          <div id="session-recommendations" class="tips-list"></div>
+          <div id="session-stats-table-wrap" class="table-scroll"></div>
+        </section>
+
+        <!-- Hand History -->
+        <section class="panel-card full-span">
+          <div class="panel-head">
+            <h3>🗂 Журнал последних раздач</h3>
+          </div>
+          <div id="hand-history-list" class="history-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: RANGE MATRIX & CHEAT SHEET -->
+    <section id="tab-reference" class="tab-panel">
+      <div class="reference-layout">
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h3>🧮 Матрица стартовых рук (13×13)</h3>
+              <p class="section-sub">Нажмите на любую ячейку, чтобы увидеть силу и рекомендацию. Ваша текущая рука подсвечивается рамкой.</p>
+            </div>
+          </div>
+          <div class="matrix-legend">
+            <span class="leg-item t1">Премиум</span>
+            <span class="leg-item t2">Сильные</span>
+            <span class="leg-item t3">Играбельные</span>
+            <span class="leg-item t4">Спекулятивные</span>
+            <span class="leg-item t5">Слабые</span>
+          </div>
+          <div id="preflop-matrix-grid" class="preflop-matrix"></div>
+          <div id="matrix-inspector" class="matrix-inspector">
+            Выберите любую комбинацию в матрице выше (например, AKs или 88).
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head">
+            <h3>🏆 Иерархия комбинаций и таблица аутов</h3>
+          </div>
+          <div class="cheatsheet-stack">
+            <div class="rank-list">
+              <div class="rank-item"><strong>1. Роял-флеш</strong><span>A♠ K♠ Q♠ J♠ 10♠</span></div>
+              <div class="rank-item"><strong>2. Стрит-флеш</strong><span>9♥ 8♥ 7♥ 6♥ 5♥</span></div>
+              <div class="rank-item"><strong>3. Каре</strong><span>A♠ A♥ A♦ A♣ K♠</span></div>
+              <div class="rank-item"><strong>4. Фулл-хаус</strong><span>K♠ K♥ K♦ Q♠ Q♥</span></div>
+              <div class="rank-item"><strong>5. Флеш</strong><span>Любые 5 одной масти</span></div>
+              <div class="rank-item"><strong>6. Стрит</strong><span>5 последовательных (A–5 или 10–A)</span></div>
+              <div class="rank-item"><strong>7. Сет / Тройка</strong><span>3 карты одного ранга</span></div>
+              <div class="rank-item"><strong>8. Две пары</strong><span>A♠ A♥ 9♦ 9♣ K♠</span></div>
+              <div class="rank-item"><strong>9. Пара</strong><span>2 карты одного ранга</span></div>
+              <div class="rank-item"><strong>10. Старшая карта</strong><span>Определяется по кикерам</span></div>
+            </div>
+
+            <div class="odds-table-box">
+              <h4>Быстрая шпаргалка вероятностей (Правило 4 и 2)</h4>
+              <table class="simple-table">
+                <thead>
+                  <tr><th>Ситуация</th><th>Ауты</th><th>До тёрна / ривера</th><th>С флопа до ривера</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Карманная пара → Сет</td><td>2</td><td>4.3%</td><td>8.4%</td></tr>
+                  <tr><td>Гатшот (внутренний стрит)</td><td>4</td><td>8.5%</td><td>16.5%</td></tr>
+                  <tr><td>Две оверкарты → Топ-пара</td><td>6</td><td>12.8%</td><td>24.1%</td></tr>
+                  <tr><td>Двусторонний стрит-дро</td><td>8</td><td>17.0%</td><td>31.5%</td></tr>
+                  <tr><td>Флеш-дро</td><td>9</td><td>19.1%</td><td>35.0%</td></tr>
+                  <tr><td>Флеш-дро + Гатшот</td><td>12</td><td>25.5%</td><td>45.0%</td></tr>
+                  <tr><td>Комбо-дро (Флеш + OESD)</td><td>15</td><td>31.9%</td><td>54.1%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+    </main>
+  </div>
+
+  <!-- FLOATING CARD PICKER DRAWER -->
+  <div id="card-picker-drawer" class="picker-drawer hidden" role="dialog" aria-label="Выбор карты">
+    <div class="picker-header">
+      <div class="picker-target-info">
+        <span class="picker-badge" id="picker-target-label">Выбор карты</span>
+        <span class="picker-hint">Нажмите карту в сетке или введите код (например: As, Kd, 10h)</span>
+      </div>
+      <div class="picker-controls">
+        <input id="quick-card-input" type="text" maxlength="4" placeholder="Код (As)" class="quick-card-input" />
+        <button id="picker-clear-slot-btn" class="btn btn-outline btn-xs">Очистить слот</button>
+        <button id="picker-close-btn" class="btn btn-ghost btn-xs">Готово ✕</button>
+      </div>
+    </div>
+    <div id="deck-grid" class="deck-grid"></div>
+  </div>
+
+  <!-- SHARE / INVITE MODAL -->
+  <div id="share-modal" class="modal-backdrop hidden" role="dialog">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Пригласить друзей за стол</h3>
+        <button class="btn btn-ghost btn-xs" data-close-modal="share-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Отправьте ссылку друзьям — каждый введёт свой никнейм и сможет сам нажимать на слоты карт в своей карточке (<strong>«Вы»</strong>) и отмечать сброс (Пас).
+        </p>
+        <div class="share-code-hero">
+          <span>Код стола</span>
+          <strong id="modal-room-code">------</strong>
+        </div>
+        <div class="form-row" style="margin-bottom:8px;">
+          <label id="share-url-label" style="font-size:12.5px; color:#334155;">Ссылка для подключения друзей</label>
+          <div class="share-link-box" style="margin-bottom:0;">
+            <input id="share-url-input" type="text" readonly />
+            <button id="copy-share-url-btn" class="btn btn-primary btn-sm">Копировать</button>
+          </div>
+        </div>
+        <div id="lan-links-box" class="lan-links-box hidden">
+          <div class="lan-title">Все локальные адреса по Wi-Fi:</div>
+          <div id="lan-links-list" class="lan-links-list"></div>
+        </div>
+        <div class="modal-tip">
+          <strong>Как подключиться:</strong><br/>
+          1. <strong>В одном Wi-Fi:</strong> друзья открывают ссылку с вашим Wi-Fi IP на телефоне. Если страница не открывается — запустите <code>allow_wifi_port.bat</code> (от имени администратора), чтобы Windows пустил подключения на порт 8000.<br/>
+          2. <strong>Через интернет (из другого места):</strong> запустите <code>start_online_tunnel.bat</code> — он выдаст публичную <code>https://</code> ссылку для всех друзей.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW HAND / RECORD WINNER MODAL -->
+  <div id="newhand-modal" class="modal-backdrop hidden" role="dialog">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Завершить раздачу и начать новую</h3>
+        <button class="btn btn-ghost btn-xs" data-close-modal="newhand-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Кто забрал банк в текущей раздаче? Это сохранится в статистике и анализе всей игры.
+        </p>
+        <div id="winner-options-list" class="winner-options-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD MANUAL PLAYER MODAL -->
+  <div id="manual-player-modal" class="modal-backdrop hidden" role="dialog">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Добавить друга вручную</h3>
+        <button class="btn btn-ghost btn-xs" data-close-modal="manual-player-modal">✕</button>
+      </div>
+      <form id="manual-player-form" class="modal-body">
+        <p class="modal-desc">Удобно, если кто-то сидит без телефона или вы вводите карты всех друзей с одного экрана.</p>
+        <div class="form-row">
+          <label for="manual-nickname-input">Имя / Никнейм друга</label>
+          <input id="manual-nickname-input" type="text" maxlength="24" placeholder="Например: Сергей" required />
+        </div>
+        <div class="modal-footer-btns">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="manual-player-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary btn-sm">Добавить за стол</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
